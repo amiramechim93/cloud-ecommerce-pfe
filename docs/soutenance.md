@@ -25,7 +25,7 @@ Pour le parcours local, utiliser `jury@example.test` et ouvrir Mailpit. Pour le 
 
 | Livrable | État |
 |---|---|
-| Lien du dépôt GitHub | À renseigner après autorisation et publication du dépôt |
+| Lien du dépôt GitHub | [Dépôt privé du projet](https://github.com/amiramechim93/cloud-ecommerce-pfe), accessible aux personnes autorisées |
 | VM Oracle active, IP publique et terminal SSH | À recueillir sous le compte Oracle du groupe |
 | Deux URL de services HTTPS au minimum | À recueillir après démarrage des Spaces |
 | Captures du build et du navigateur | À recueillir après validation des URL |

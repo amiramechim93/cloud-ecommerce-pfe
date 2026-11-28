@@ -1,6 +1,6 @@
 # Préparer la démonstration Cloud
 
-Les opérations publiques exigent un compte et l’accord du groupe. Le dépôt local n’a pas de dépôt distant configuré. Les URL, les captures et l’IP de la VM doivent provenir de ressources réellement créées.
+Le code est hébergé dans le [dépôt GitHub privé du projet](https://github.com/amiramechim93/cloud-ecommerce-pfe). Les déploiements publics exigent un compte et l’accord du groupe. Les URL des services, les captures et l’IP de la VM doivent provenir de ressources réellement créées.
 
 ## Oracle Cloud, partie 2
 
