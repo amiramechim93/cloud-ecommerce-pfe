@@ -15,6 +15,7 @@ test("commande web, stock et historique après rechargement", async ({ page, req
     }
     await product.click();
     await expect(page.getByRole("heading", { name: "Savon naturel" })).toBeVisible();
+    await expect(page.getByText("Un savon doux pour le rituel quotidien.")).toBeVisible();
     await page.getByRole("button", { name: "Augmenter du produit" }).click();
     await page.getByRole("button", { name: "Ajouter au panier" }).click();
     await page.getByRole("link", { name: "Panier, 2 articles" }).click();

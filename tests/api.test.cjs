@@ -79,6 +79,8 @@ test("API réelles, course de stock, reprise et persistance", { timeout: 45000 }
     const listing = await call(orders.url, "/api/products?q=cosmétique&page=1&limit=1");
     assert.equal(listing.body.total, 2);
     assert.equal(listing.body.items.length, 1);
+    assert.equal((await call(orders.url, "/api/products?q=rituel")).body[0].description,
+        "Un savon doux pour le rituel quotidien.");
     assert.equal((await call(catalogue.url, "/products?limit=101")).status, 400);
     assert.equal((await call(catalogue.url, "/products/1/availability?quantity=51")).body.available, false);
     assert.equal((await call(catalogue.url, "/internal/reservations", "POST", {})).status, 403);

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, FlaskConical, Leaf, Minus, Package, Plus, Search, ShoppingBag, Sprout, Trash2 } from "lucide-react";
-import { api, categoryName, load, money, newKey, presentation, productName, setQuantity, total } from "./shop.js";
+import { api, categoryName, load, money, newKey, presentation, setQuantity, total } from "./shop.js";
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource/dm-sans/latin-400.css";
@@ -79,7 +79,7 @@ function Home({ products, add, versionUp, openCategory }) {
 function ProductImage({ product }) {
   const image = presentation[product.id]?.image;
   return image
-    ? <img src={image} alt={productName(product)} />
+    ? <img src={image} alt={product.name} />
     : <div className="image-fallback" aria-label="Image indisponible"><Leaf size={40} strokeWidth={1} /></div>;
 }
 
@@ -89,14 +89,14 @@ function Products({ state, add, retry }) {
   const products = state.data.items || state.data;
   if (!products.length) return <p className="notice">Aucun produit ne correspond à ta recherche.</p>;
   return <div className="products">{products.map((product) => <article key={product.id} className="card">
-    <a href={"#/produit/" + product.id} className="card-image" aria-label={"Voir " + productName(product)}><ProductImage product={product} /></a>
+    <a href={"#/produit/" + product.id} className="card-image" aria-label={"Voir " + product.name}><ProductImage product={product} /></a>
     <div className="card-content">
       <p className="category">{categoryName(product.category)}</p>
-      <h3><a href={"#/produit/" + product.id}>{productName(product)}</a></h3>
-      <p className="card-description">{product.description || presentation[product.id]?.description}</p>
+      <h3><a href={"#/produit/" + product.id}>{product.name}</a></h3>
+      <p className="card-description">{product.description || "Description indisponible."}</p>
       <div className="product-end">
         <div><strong>{money(product.price)}</strong><small>{product.stock > 0 ? product.stock + " en stock" : "Rupture de stock"}</small></div>
-        <button className="icon-button" disabled={!product.stock} onClick={() => add(product, 1)} aria-label={"Ajouter " + productName(product) + " au panier"}><Plus size={19} /></button>
+        <button className="icon-button" disabled={!product.stock} onClick={() => add(product, 1)} aria-label={"Ajouter " + product.name + " au panier"}><Plus size={19} /></button>
       </div>
     </div>
   </article>)}</div>;
@@ -151,8 +151,8 @@ function Detail({ id, add, version, refresh }) {
     {error ? <Notice text={error.message} action={refresh} /> : !product ? <p role="status">Chargement du produit…</p> :
       <div className="detail">
         <div className="detail-photo"><ProductImage product={product} /></div>
-        <div><p className="eyebrow">{categoryName(product.category)}</p><h1>{productName(product)}</h1>
-          <p className="intro">{product.description || presentation[product.id]?.description}</p>
+        <div><p className="eyebrow">{categoryName(product.category)}</p><h1>{product.name}</h1>
+          <p className="intro">{product.description || "Description indisponible."}</p>
           <p className="detail-price">{money(product.price)}</p>
           <p>{product.stock ? product.stock + " articles en stock" : "Rupture de stock"}</p>
           <div className="detail-actions">
@@ -211,13 +211,13 @@ function Cart({ cart, products, update, refresh, remember }) {
       <div className="cart-layout">
         <div aria-label="Articles du panier">{rows.map(({ id, product, quantity }) => <article className="cart-row" key={id}>
           {product && <div className="thumb"><ProductImage product={product} /></div>}
-          <div className="cart-item"><h3>{product ? productName(product) : "Produit indisponible"}</h3>
+          <div className="cart-item"><h3>{product ? product.name : "Produit indisponible"}</h3>
             {product && <p>{money(product.price)}</p>}
             {product && quantity > product.stock && <small>Stock disponible {product.stock}. Ajuste la quantité.</small>}
           </div>
           {!!product?.stock && <Stepper quantity={quantity} min={1} max={product.stock} onChange={(value) => update(id, value, product.stock)}
-            label={productName(product)} />}
-          <button className="icon-button neutral" onClick={() => update(id, 0, 0)} aria-label={"Retirer " + (product ? productName(product) : "le produit")}><Trash2 size={17} /></button>
+            label={product.name} />}
+          <button className="icon-button neutral" onClick={() => update(id, 0, 0)} aria-label={"Retirer " + (product ? product.name : "le produit")}><Trash2 size={17} /></button>
         </article>)}</div>
         <form className="summary" onSubmit={checkout}>
           <h2>Récapitulatif</h2>
@@ -236,25 +236,28 @@ function Cart({ cart, products, update, refresh, remember }) {
 const statusNames = { Pending: "En vérification", Confirmed: "Confirmée", Rejected: "Refusée" };
 const formatDate = new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" });
 
-function OrderEntry({ entry }) {
-  const [order, setOrder] = useState(entry.order);
+function OrderEntry({ entry: { order, key }, onSettled }) {
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (order.status !== "Pending") return;
     let active = true;
+    let timer;
     async function check() {
       try {
-        const latest = await api("/orders/" + order.id, { headers: { "x-order-key": entry.key } });
+        const latest = await api("/orders/" + order.id, { headers: { "x-order-key": key } });
         if (!active) return;
-        setOrder(latest);
         setError(null);
+        if (latest.status !== "Pending") {
+          onSettled(key, latest);
+          return;
+        }
       } catch (failure) { if (active) setError(failure.message); }
+      if (active) timer = setTimeout(check, 3000);
     }
-    const timer = setInterval(check, 3000);
     void check();
-    return () => { active = false; clearInterval(timer); };
-  }, [order.id, order.status, entry.key]);
+    return () => { active = false; clearTimeout(timer); };
+  }, [order.id, order.status, key, onSettled]);
 
   const items = order.items || (order.productId ? [order] : []);
   return <details className="order" open>
@@ -267,13 +270,13 @@ function OrderEntry({ entry }) {
   </details>;
 }
 
-function Orders({ history }) {
+function Orders({ history, onSettled }) {
   return <section className="wrap inner">
     <p className="eyebrow">SUIVI</p><h1>Mes commandes</h1>
     <p className="intro">Retrouve les commandes passées depuis ce navigateur.</p>
     {!history.length ? <div className="empty"><Package size={34} strokeWidth={1.3} /><p>Tu n’as encore passé aucune commande.</p>
       <a href="#/catalogue" className="button">Voir le catalogue <ArrowRight size={17} /></a></div> :
-      <div className="orders">{history.map((entry) => <OrderEntry key={entry.key} entry={entry} />)}</div>}
+      <div className="orders">{history.map((entry) => <OrderEntry key={entry.key} entry={entry} onSettled={onSettled} />)}</div>}
   </section>;
 }
 
@@ -281,6 +284,9 @@ function App() {
   const [route, setRoute] = useState(locationRoute);
   const [cart, setCart] = useSaved(CART, {});
   const [history, setHistory] = useSaved(HISTORY, []);
+  const settleOrder = useCallback((key, order) => {
+    setHistory((entries) => entries.map((entry) => entry.key === key ? { key, order } : entry));
+  }, [setHistory]);
   const [category, setCategory] = useState("");
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState("");
@@ -304,7 +310,7 @@ function App() {
     const previous = cart[product.id] || 0;
     if (previous >= product.stock) { setMessage("Quantité maximale disponible dans le panier."); return; }
     setCart((current) => setQuantity(current, product.id, (current[product.id] || 0) + quantity, product.stock));
-    setMessage(productName(product) + " ajouté au panier.");
+    setMessage(product.name + " ajouté au panier.");
   }
   function remember(order, key) {
     setHistory((entries) => [{ order, key }, ...entries.filter((entry) => entry.key !== key)]);
@@ -317,7 +323,7 @@ function App() {
   else if (route === "/catalogue") content = <Catalogue {...{ category, setCategory, add, version, refresh }} all={products} />;
   else if (route.startsWith("/produit/")) content = <Detail key={route} id={route.slice(9)} {...{ add, version, refresh }} />;
   else if (route === "/panier") content = <Cart {...{ cart, products, update, refresh, remember }} />;
-  else if (route === "/commandes") content = <Orders history={history} />;
+  else if (route === "/commandes") content = <Orders history={history} onSettled={settleOrder} />;
   else content = <section className="wrap inner"><h1>Page introuvable</h1><a className="underlink" href="#/">Retour à l’accueil <ArrowRight size={17} /></a></section>;
 
   return <>

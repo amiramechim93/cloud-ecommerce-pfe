@@ -1,11 +1,16 @@
 const path = require("node:path");
 const express = require("express");
 const { service, store, health, listen, internal, positiveInteger, HttpError } = require("../shared/service");
+const productDescriptions = new Map(require("../seed/products.json").map(({ id, name, description }) => [id + ":" + name, description]));
 
 const app = service("catalogue", express);
 const data = store("products.json", path.join(__dirname, "products.json"),
     (state) => Array.isArray(state) ? { products: state, reservations: [] } : state);
 const plain = (value) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+function describe(product) {
+    return { ...product, description: product.description || productDescriptions.get(product.id + ":" + product.name) };
+}
 
 function productById(products, id) {
     const product = products.find((entry) => entry.id === Number(id));
@@ -21,7 +26,7 @@ app.get("/products", (req, res) => {
     if (typeof q !== "string" || typeof category !== "string" || q.length > 120 || category.length > 80) {
         throw new HttpError(400, "Filtres invalides");
     }
-    const products = data.read().products.filter((p) =>
+    const products = data.read().products.map(describe).filter((p) =>
         (!category || plain(p.category) === plain(category)) &&
         (!q || plain([p.name, p.category, p.description].join(" ")).includes(plain(q))));
     if (page === undefined && limit === undefined) return res.json(products);
@@ -33,7 +38,7 @@ app.get("/products", (req, res) => {
     return res.json({ items: products.slice((current - 1) * size, current * size), total: products.length, page: current, limit: size });
 });
 
-app.get("/products/:id", (req, res) => res.json(productById(data.read().products, req.params.id)));
+app.get("/products/:id", (req, res) => res.json(describe(productById(data.read().products, req.params.id))));
 app.get("/products/:id/availability", (req, res) => {
     const product = productById(data.read().products, req.params.id);
     const quantity = Number(req.query.quantity ?? 1);

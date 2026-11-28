@@ -67,3 +67,39 @@ Pour examiner un paquet en local, lancer `python deploy/package_space.py catalog
 - Renseigner le [registre de soutenance](soutenance.md) avec les URL et les références des captures. Masquer codes, clés, adresses email et en-têtes privés dans les captures.
 
 Le stockage JSON est éphémère sur Hugging Face Docker gratuit. Un réveil après arrêt ou un redéploiement peut repartir des données de départ. Pour une preuve reproductible, préparer la démonstration avant le passage et garder la version Compose avec volumes locaux. [Persistance des Docker Spaces](https://huggingface.co/docs/hub/en/spaces-sdks-docker)
+
+## Frontend React indépendant sur Render
+
+Le navigateur demande `/api/products`, `/api/products/:id`, `/api/config`, puis `POST /api/orders` et `GET /api/orders/:id`. En Compose, Commandes sert les fichiers React et traite ces routes. En développement Vite, le proxy conserve le chemin et reprend le port hôte `ORDERS_PORT` du `.env` racine. Avec l’option ci-dessous, il utilise Render et envoie le nom d’hôte attendu par le serveur HTTPS.
+
+```powershell
+$env:VITE_API_PROXY = 'https://cloud-ecommerce-commandes.onrender.com'
+npm run dev --prefix frontend
+```
+
+Le navigateur appelle une seule origine. Commandes relaie les lectures vers Catalogue et porte seul le jeton d’accès aux réservations et notifications. Les images de la boutique sont des ressources React. Noms, catégories, prix, stocks et descriptions affichées proviennent de Catalogue. Si une version de Catalogue renvoie encore un produit sans description, React indique que la description est indisponible.
+
+Sur Render, créer un **Static Site** après accord pour la publication, avec les champs suivants. Le site sert le build React et Render relaie l’API. Catalogue et Commandes restent des services distincts.
+
+| Champ | Valeur |
+|---|---|
+| Source | Git Provider, connecter le dépôt privé `amiramechim93/cloud-ecommerce-pfe` |
+| Branche | Branche autorisée contenant l’intégration frontend |
+| Root Directory | `frontend` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+| Environment | `NODE_VERSION=22.16.0`. Aucune variable métier ni jeton côté frontend. |
+
+Dans **Redirects/Rewrites**, ajouter une règle **Rewrite**, source `/api/*`, destination `https://cloud-ecommerce-commandes.onrender.com/api/*`. Elle conserve méthodes, corps, paramètres et en-têtes nécessaires aux commandes. Le navigateur garde l’origine du site, sans configuration CORS dédiée. Les pages React utilisent des fragments tels que `/#/catalogue`, qui ne demandent pas de réécriture générale vers `index.html`. [Sites statiques Render](https://render.com/docs/static-sites) · [Réécritures Render](https://render.com/docs/redirects-rewrites) · [Proxy de requêtes sur Render](https://render.com/articles/how-to-proxy-analytics-through-your-own-domain)
+
+### Vérifications et captures
+
+| URL ou parcours | Preuve à conserver |
+|---|---|
+| `https://cloud-ecommerce-catalogue.onrender.com/products` | JSON des trois produits dans le navigateur |
+| `https://cloud-ecommerce-commandes.onrender.com/api/products` | Même catalogue lu en passant par Commandes |
+| `https://cloud-ecommerce-commandes.onrender.com/orders/1` | Commande confirmée si encore présente. Utiliser l’accès autorisé si le mode de démonstration est activé. |
+| URL du Static Site à renseigner après déploiement | Build Render, catalogue sur ordinateur et mobile, puis requête `/api/products` sur le domaine du frontend |
+| Vérification de bout en bout | Statut de la commande et stock avant/après. Conserver le courriel Mailpit pour le test local et une preuve distincte si Notifications est déployé. |
+
+Les données de démonstration JSON des services Render Free sont éphémères. Documenter l’URL, la date et le stock observé lors de chaque capture. Masquer codes, clés de commande et jetons. Render est une option du sujet pour la partie 4. La partie 3 demande toujours un Space Docker Hugging Face. [Stockage Render Free](https://render.com/docs/free#local-files-lost-on-redeploy)

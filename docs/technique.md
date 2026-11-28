@@ -8,7 +8,7 @@ Le service Commandes sert le build React et relaie les lectures Catalogue sous `
 |---|---|---|
 | Tous | `GET /health` | 200 si le stockage est lisible, 503 sinon |
 | Catalogue | `GET /products?q=…&category=…` | Tableau filtré, recherche insensible aux accents. Avec `page` ou `limit`, objet `items,total,page,limit` |
-| Catalogue | `GET /products/:id` | Produit ou 404 |
+| Catalogue | `GET /products/:id` | Produit avec description quand elle est disponible, ou 404 |
 | Catalogue | `GET /products/:id/availability?quantity=2` | `productId,available,stock` |
 | Catalogue | `POST /internal/reservations` | Réservation multiarticle et décrément ensemble, puis instantané des prix. Jeton interne requis |
 | Commandes | `GET /orders` | Historique global, réservé en mode public |
@@ -90,6 +90,7 @@ classDiagram
       id
       name
       category
+      description
       price
       stock
     }

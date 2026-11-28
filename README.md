@@ -36,7 +36,7 @@ L’adresse de démonstration est fictive. Mailpit reçoit le message dans un se
 
 ## Développement et tests
 
-Utiliser Node.js 22 ou 24 et npm. Les services peuvent être testés en processus séparés. Le serveur Vite redirige `/api` vers Commandes sur le port 3002 côté hôte par défaut. Sur ce poste, lancer `$env:VITE_API_PROXY = 'http://localhost:3102'` avant le serveur Vite pour cibler la nouvelle pile.
+Utiliser Node.js 22 (22.12 ou supérieur) ou 24 et npm. Le serveur Vite relaie `/api` vers Commandes sur le port hôte `ORDERS_PORT` du `.env` à la racine. Le port de repli est `3002` et la configuration de ce poste utilise `3102`. Pour lire les API Render depuis le frontend local, régler `VITE_API_PROXY` sur l’origine HTTPS de Commandes avant de lancer Vite. Voir [les configurations locale et Render](docs/cloud.md#frontend-react-indépendant-sur-render).
 
 ```powershell
 npm ci
