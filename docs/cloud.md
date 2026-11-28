@@ -117,10 +117,42 @@ En local, Compose utilise Mailpit sur `mailpit:1025` et conserve les événement
 | `SMTP_USER`, `SMTP_PASS` | Identifiants du relais SMTP, à définir ensemble |
 | `MAIL_FROM` | Adresse expéditrice autorisée par le prestataire |
 
-Render Free bloque les sorties SMTP sur les ports `25`, `465` et `587`. Pour ce profil, choisir l’envoi HTTPS déjà intégré. Renseigner `RESEND_API_KEY` dans les secrets de Notifications et `MAIL_FROM` avec l’expéditeur autorisé. Laisser les paramètres SMTP vides. `RESEND_API_KEY` sélectionne le transport HTTPS. [Limites Render Free](https://render.com/docs/free#other-limitations) · [API Resend](https://resend.com/docs/api-reference/emails/send-email)
+Render Free bloque les sorties SMTP sur les ports `25`, `465` et `587`. Le transport HTTPS est compatible avec ce profil. `MAIL_TRANSPORT=smtp` sélectionne le relais SMTP, `MAIL_TRANSPORT=resend` sélectionne HTTPS et `MAIL_TRANSPORT=auto` donne la priorité à Resend quand sa clé est présente. Renseigner la clé uniquement dans les secrets d’environnement de Notifications. [Limites Render Free](https://render.com/docs/free#other-limitations) · [API Resend](https://resend.com/docs/api-reference/emails/send-email)
 
-Une fois le déploiement autorisé, créer un Web Service Docker distinct pour Notifications. Les champs `Root Directory` et `Docker Command` restent vides. Utiliser `./notifications/Dockerfile` avec le contexte `.`, `PORT=10000`, `APP_PORT=10000` et le contrôle de santé `/health`. Le Dockerfile utilise le JSON d’amorçage de `seed/` et écrit dans `/app/data`. Render protège l’historique et les écritures Notifications par `X-Internal-Token` dès le démarrage du service.
+### Test local Resend sans domaine
 
-Dans le service Commandes, `NOTIFICATIONS_URL` doit contenir l’origine HTTPS attribuée à Notifications. Les deux services partagent la même valeur forte `INTERNAL_TOKEN`, déjà utilisée entre Commandes et Catalogue. Garder les identifiants SMTP ou Resend dans Notifications. Prévoir la mise à jour de Commandes pendant un créneau de démonstration, car un redéploiement sur Free efface son stockage local éphémère.
+Dans le `.env` local à la racine du dépôt, coller la clé après `RESEND_API_KEY=` et renseigner `RESEND_TEST_RECIPIENT` avec l’adresse Gmail associée au compte Resend. Utiliser `MAIL_FROM='Atelier Noria <onboarding@resend.dev>'`. La clé est transmise uniquement à Notifications. Garder `MAIL_TRANSPORT=smtp` et `RESEND_SEND_ENABLED=false` pendant les vérifications avec Mailpit.
 
-Vérifier `/health`, puis utiliser une commande de démonstration avec une adresse de réception autorisée. Contrôler le statut `sent` dans l’historique protégé et l’arrivée du message dans la boîte. Le stockage éphémère de Render peut effacer les événements en attente et l’historique lors d’un redémarrage. L’état local avec Docker Compose reste persistant via les volumes nommés.
+Après accord pour un envoi réel, définir `MAIL_TRANSPORT=resend` et `RESEND_SEND_ENABLED=true`, puis recréer uniquement le conteneur Notifications. Les événements en attente destinés au Gmail configuré peuvent alors partir. Les autres destinataires sont marqués `suppressed` sans appel HTTPS. Utiliser le Gmail associé au compte dans la commande de démonstration. Resend vérifie cette association côté serveur. [Restriction du domaine de test](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)
+
+### Création du Web Service Notifications
+
+Après autorisation du push et du déploiement, connecter le dépôt privé à Render via **New → Web Service → Git Provider**. Choisir une branche publiée contenant aussi le filtrage Gmail et le commutateur d’envoi Resend. `notifications-finalisation` est la branche de préparation.
+
+| Champ Render | Valeur |
+|---|---|
+| Name | `cloud-ecommerce-notifications` si le nom est disponible |
+| Repository | `amiramechim93/cloud-ecommerce-pfe` |
+| Branch | `notifications-finalisation`, une fois la branche publiée |
+| Runtime / Instance Type | `Docker` / `Free` |
+| Root Directory | Laisser vide pour accéder à `notifications/`, `shared/` et `seed/` |
+| Dockerfile Path / Docker Build Context Directory | `./notifications/Dockerfile` / `.` |
+| Docker Command | Laisser vide |
+| Health Check Path | `/health` |
+| Auto-Deploy | `Off` pour appliquer les mises à jour sur décision explicite |
+
+| Variable de Notifications | Valeur |
+|---|---|
+| `PORT`, `APP_PORT` | `10000` |
+| `MAIL_TRANSPORT` | `resend` |
+| `MAIL_FROM` | `Atelier Noria <onboarding@resend.dev>` sans guillemets dans Render |
+| `RESEND_TEST_RECIPIENT` | Gmail associé au compte Resend |
+| `RESEND_API_KEY` | Clé Resend dans la configuration d’environnement de Notifications |
+| `INTERNAL_TOKEN` | Même jeton fort que celui déjà utilisé par Commandes et Catalogue. Réutiliser le groupe d’environnement commun s’il est déjà lié aux services. |
+| `RESEND_SEND_ENABLED` | `false` pendant le contrôle initial. `true` après accord pour le premier test public. |
+
+Le Dockerfile initialise le stockage JSON avec `seed/` et écrit dans `/app/data`. Laisser `SEED_FILE`, `DATA_DIR` et les variables SMTP sans surcharge. `/health` vérifie le stockage. Les routes `/notify` et `/notifications` exigent le jeton interne sur Render. [Docker sur Render](https://render.com/docs/docker) · [Variables Render](https://render.com/docs/configure-environment-variables)
+
+Vérifier d’abord la nouvelle URL de Notifications et sa route `/health`. Après accord pour modifier Commandes, renseigner seulement `NOTIFICATIONS_URL` avec l’origine HTTPS réelle de Notifications, sans chemin, et vérifier que son `INTERNAL_TOKEN` correspond à celui de Notifications. Garder la clé Resend dans Notifications. Les versions de Commandes qui connaissent déjà `NOTIFICATIONS_URL` peuvent appliquer cette variable via **Save and deploy** avec leur image existante. Cette opération redéploie Commandes et peut effacer son JSON sur Render Free. Si l’historique public doit rester intact, différer ce branchement jusqu’à ce qu’une sauvegarde ou un stockage persistant soit disponible. [Application des variables](https://render.com/docs/configure-environment-variables) · [Stockage Render Free](https://render.com/docs/free#local-files-lost-on-redeploy)
+
+Une fois l’envoi autorisé et le câblage vérifié, utiliser une seule commande de démonstration avec le Gmail configuré et contrôler le statut `sent` dans l’historique protégé ainsi que la réception dans la boîte. Le stockage local de Docker Compose reste persistant via les volumes nommés.

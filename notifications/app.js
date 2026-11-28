@@ -23,8 +23,9 @@ async function deliver(notification) {
     active.add(notification.id);
     const { id, eventId, email, orderId, message } = notification;
     try {
+        let delivery;
         try {
-            await mailer({ email, eventId, subject: "Confirmation de commande #" + orderId, message });
+            delivery = await mailer({ email, eventId, subject: "Confirmation de commande #" + orderId, message });
         } catch {
             const failedAttempts = (notification.failedAttempts || 0) + 1;
             const delay = Math.min(300000, retryInterval * 2 ** (failedAttempts - 1));
@@ -32,7 +33,7 @@ async function deliver(notification) {
             console.warn("Email à reprendre", id, "tentative", failedAttempts);
             return;
         }
-        updateDelivery(id, { delivery: "sent", sentAt: new Date().toISOString(), retryAt: undefined });
+        updateDelivery(id, { delivery, sentAt: delivery === "sent" ? new Date().toISOString() : undefined, retryAt: undefined });
     } catch {
         console.error("Impossible d’enregistrer le statut de livraison", id);
     } finally {

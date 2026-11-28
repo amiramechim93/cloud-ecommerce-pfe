@@ -32,9 +32,44 @@ test("impose STARTTLS pour le SMTP authentifié, ou TLS direct sur 465", () => {
 
 test("sélectionne la voie HTTPS sur configuration Resend sans exposer la clé dans la configuration", () => {
     assert.deepEqual(configureMail({ ...relay, RESEND_API_KEY: "cle-de-test" }), {
-        mode: "resend", sender: relay.MAIL_FROM
+        mode: "resend", sender: relay.MAIL_FROM, enabled: true, recipient: null
     });
     assert.throws(() => configureMail({ RESEND_API_KEY: "cle-de-test" }), /MAIL_FROM/);
+});
+
+test("garde Mailpit prioritaire tant que le transport SMTP est sélectionné", () => {
+    const config = configureMail({ MAIL_TRANSPORT: "smtp", SMTP_HOST: "mailpit", RESEND_API_KEY: "cle-de-test" });
+    assert.equal(config.mode, "smtp");
+});
+
+const onboarding = {
+    MAIL_TRANSPORT: "resend", MAIL_FROM: "Atelier Noria <onboarding@resend.dev>",
+    RESEND_API_KEY: "cle-de-test", RESEND_TEST_RECIPIENT: "titulaire-test@gmail.com"
+};
+
+test("le mode resend.dev reste désactivé par défaut et exige un Gmail à l’activation", () => {
+    assert.equal(createMailer(onboarding), null);
+    assert.equal(createMailer({ ...onboarding, RESEND_SEND_ENABLED: "false", RESEND_API_KEY: "" }), null);
+    const enabled = { ...onboarding, RESEND_SEND_ENABLED: "true" };
+    assert.throws(() => createMailer({ ...enabled, RESEND_TEST_RECIPIENT: "" }), /RESEND_TEST_RECIPIENT/);
+    assert.throws(() => createMailer({ ...enabled, RESEND_TEST_RECIPIENT: "autre@example.test" }), /adresse Gmail/);
+    assert.throws(() => createMailer({ ...enabled, RESEND_API_KEY: "" }), /RESEND_API_KEY/);
+});
+
+test("bloque tout autre destinataire avant l’appel HTTPS", async (t) => {
+    const server = t.mock.method(globalThis, "fetch", async (url, options) => {
+        assert.equal(url, "https://api.resend.com/emails");
+        const payload = JSON.parse(options.body);
+        assert.equal(payload.from, onboarding.MAIL_FROM);
+        assert.deepEqual(payload.to, [onboarding.RESEND_TEST_RECIPIENT]);
+        return new Response(null, { status: 200 });
+    });
+    const send = createMailer({ ...onboarding, RESEND_SEND_ENABLED: "true" });
+    const input = { eventId: "event-test", subject: "Commande", message: "Confirmée" };
+    assert.equal(await send({ ...input, email: "autre@gmail.com" }), "suppressed");
+    assert.equal(server.mock.callCount(), 0);
+    assert.equal(await send({ ...input, email: "Titulaire-Test@GMAIL.COM" }), "sent");
+    assert.equal(server.mock.callCount(), 1);
 });
 
 test("envoie une confirmation HTTPS idempotente et signale un refus du prestataire", async (t) => {

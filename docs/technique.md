@@ -46,7 +46,7 @@ La clé d’exemple est illustrative. Générer une valeur aléatoire de 32 cara
 
 ### Envoyer une notification
 
-`POST /notify` reçoit `eventId` (UUID stable entre les tentatives), `orderId`, `message` et `email` avec l’en-tête `X-Internal-Token`. La réponse confirme l’enregistrement durable dans le volume local. Le statut `pending` correspond à un envoi en attente, `sent` à un message accepté par le relais et `history-only` à une commande historique sans email. Les échecs d’envoi renseignent `failedAttempts` et `retryAt`. Les journaux indiquent l’identifiant et le nombre de tentatives sans contenir les adresses, le corps du message ni les identifiants du relais.
+`POST /notify` reçoit `eventId` (UUID stable entre les tentatives), `orderId`, `message` et `email` avec l’en-tête `X-Internal-Token`. La réponse confirme l’enregistrement durable dans le volume local. Le statut `pending` correspond à un envoi en attente, `sent` à un message accepté par le relais, `suppressed` à un destinataire exclu par la configuration Resend et `history-only` à une commande historique sans email. Les échecs d’envoi renseignent `failedAttempts` et `retryAt`. Les journaux indiquent l’identifiant et le nombre de tentatives sans contenir les adresses, le corps du message ni les identifiants du relais.
 
 ## Parcours et reprise
 

@@ -52,6 +52,7 @@ services:
     environment:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
       SEED_FILE: /legacy/seed.json
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-auto}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_SECURE: ${SMTP_SECURE:-}
@@ -60,6 +61,8 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_TEST_RECIPIENT: ${RESEND_TEST_RECIPIENT:-}
+      RESEND_SEND_ENABLED: ${RESEND_SEND_ENABLED:-}
     volumes:
       - notifications-data:/app/data
       - ${NOTIFICATIONS_SEED_FILE:-./seed/notifications.json}:/legacy/seed.json:ro
