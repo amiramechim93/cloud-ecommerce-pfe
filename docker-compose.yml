@@ -1,0 +1,74 @@
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  catalogue:
+    <<: *defaults
+    build:
+      context: .
+      dockerfile: catalogue/Dockerfile
+    ports:
+      - "127.0.0.1:${CATALOGUE_PORT:-3001}:3001"
+    environment:
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
+      SEED_FILE: /legacy/seed.json
+    volumes:
+      - catalogue-data:/app/data
+      - ${CATALOGUE_SEED_FILE:-./seed/products.json}:/legacy/seed.json:ro
+
+  commandes:
+    <<: *defaults
+    build:
+      context: .
+      dockerfile: commandes/Dockerfile
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:3002"
+      - "127.0.0.1:${ORDERS_PORT:-3002}:3002"
+    environment:
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
+      CHECKOUT_CODE: ${CHECKOUT_CODE:-}
+      CATALOGUE_URL: http://catalogue:3001
+      NOTIFICATIONS_URL: http://notifications:3003
+      SEED_FILE: /legacy/seed.json
+    volumes:
+      - commandes-data:/app/data
+      - ${ORDERS_SEED_FILE:-./seed/orders.json}:/legacy/seed.json:ro
+    depends_on:
+      catalogue:
+        condition: service_healthy
+      notifications:
+        condition: service_healthy
+
+  notifications:
+    <<: *defaults
+    build:
+      context: .
+      dockerfile: notifications/Dockerfile
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
+    environment:
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
+      SEED_FILE: /legacy/seed.json
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    volumes:
+      - notifications-data:/app/data
+      - ${NOTIFICATIONS_SEED_FILE:-./seed/notifications.json}:/legacy/seed.json:ro
+    depends_on:
+      - mailpit
+
+  mailpit:
+    <<: *defaults
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  catalogue-data:
+  commandes-data:
+  notifications-data:

@@ -1,0 +1,76 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="noria" name="Architecture">
+    <mxGraphModel page="1" pageWidth="1440" pageHeight="920" background="#F6F7F1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Atelier Noria" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontColor=#242B22;fontSize=44;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="64" y="40" width="1200" height="60" />
+        </mxCell>
+        <mxCell id="subtitle" value="Architecture du prototype cloud e-commerce" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontColor=#525B4E;fontSize=24;fontStyle=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="102" width="1200" height="30" />
+        </mxCell>
+        <mxCell id="client" value="&lt;b&gt;Navigateur&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Catalogue · panier · suivi des commandes&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#FFFFFF;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="490" y="161" width="460" height="92" />
+        </mxCell>
+        <mxCell id="orders" value="&lt;b&gt;Commandes + React&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Express · REST · stock coordonné par HTTP&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#E8EEDE;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="490" y="325" width="460" height="100" />
+        </mxCell>
+        <mxCell id="catalog" value="&lt;b&gt;Catalogue&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Produits · prix · réservation du stock&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#E8EEDE;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="80" y="505" width="370" height="96" />
+        </mxCell>
+        <mxCell id="notify" value="&lt;b&gt;Notifications&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Journal · déduplication · envoi email&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#E8EEDE;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="990" y="505" width="370" height="96" />
+        </mxCell>
+        <mxCell id="products" value="&lt;b&gt;products.json&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Produits et réservations&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#FFFFFF;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="80" y="682" width="370" height="92" />
+        </mxCell>
+        <mxCell id="orderdata" value="&lt;b&gt;orders.json&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Intentions, confirmations et reprises&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#FFFFFF;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="490" y="682" width="460" height="92" />
+        </mxCell>
+        <mxCell id="notifdata" value="&lt;b&gt;notifications.json&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Événements et statut de livraison&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#FFFFFF;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="990" y="682" width="370" height="92" />
+        </mxCell>
+        <mxCell id="email" value="&lt;b&gt;Courriel&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Mailpit / SMTP local · Resend / HTTPS public&lt;/font&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeColor=#D9DED2;fillColor=#FFFFFF;fontColor=#242B22;fontSize=23;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="990" y="325" width="370" height="100" />
+        </mxCell>
+        <mxCell id="clientOrders" value="HTTP local / HTTPS public" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="client" target="orders">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ordersCatalogue" value="HTTP · lecture et réserve" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0;exitY=0.55;entryX=0.5;entryY=0;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="orders" target="catalog">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="265" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ordersNotifications" value="POST /notify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0.79;exitY=1;entryX=0;entryY=0.52;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="orders" target="notify">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="855" y="555" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="notifyEmail" value="SMTP / HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0.5;exitY=0;entryX=0.5;entryY=1;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="notify" target="email">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="catalogProducts" value="Fichier propre" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="catalog" target="products">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="ordersData" value="Fichier propre" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="orders" target="orderdata">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="notifyData" value="Fichier propre" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;strokeWidth=2;strokeColor=#4F603D;exitX=0.5;exitY=1;entryX=0.5;entryY=0;fontSize=15;labelBackgroundColor=#F6F7F1;" edge="1" parent="1" source="notify" target="notifdata">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="local" value="LOCAL  ·  Réseau Docker Compose + trois volumes nommés" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontColor=#4F603D;fontSize=17;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="65" y="850" width="720" height="28" />
+        </mxCell>
+        <mxCell id="cloud" value="CLOUD  ·  Trois Spaces Docker séparés + JSON éphémères" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontColor=#4F603D;fontSize=17;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="750" y="850" width="630" height="28" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

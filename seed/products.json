@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "name": "Savon naturel",
+    "category": "Cosmetique",
+    "price": 15,
+    "stock": 50
+  },
+  {
+    "id": 2,
+    "name": "Huile essentielle",
+    "category": "Huiles",
+    "price": 25,
+    "stock": 30
+  },
+  {
+    "id": 3,
+    "name": "Creme naturelle",
+    "category": "Cosmetique",
+    "price": 30,
+    "stock": 20
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "name": "notifications",
+  "version": "1.0.0",
+  "description": "Service Notifications - E-commerce",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0",
+    "nodemailer": "^10.6.1"
+  }
+}

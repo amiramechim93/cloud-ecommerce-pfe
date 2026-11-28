@@ -1,0 +1,12 @@
+{
+  "name": "cloud-ecommerce",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "test:compose": "node tests/compose-smoke.cjs",
+    "test:browser": "playwright test --config tests/playwright.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.0"
+  }
+}
