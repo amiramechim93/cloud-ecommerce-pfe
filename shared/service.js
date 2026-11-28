@@ -106,6 +106,19 @@ function nextId(records) {
     return records.reduce((max, record) => Math.max(max, record.id), 0) + 1;
 }
 
+const spaceDeployment = process.env.SPACE_DEPLOYMENT === "true" || Boolean(process.env.HF_SPACE_ID);
+
+function spaceOrigin(name, { optional = false } = {}) {
+    const value = process.env[name];
+    if (!value && optional) return null;
+    const url = URL.parse(value || "");
+    if (!url || url.protocol !== "https:" || url.username || url.password || url.port ||
+        url.pathname !== "/" || url.search || url.hash) {
+        throw new Error(name + " doit contenir une origine HTTPS sans identifiants ni chemin");
+    }
+    return url.origin;
+}
+
 async function request(url, options) {
     let response;
     let body;
@@ -118,4 +131,4 @@ async function request(url, options) {
     return { status: response.status, ok: response.ok, body };
 }
 
-module.exports = { service, store, health, listen, internal, internalHeaders, matchesSecret, positiveInteger, isEmail, nextId, request, HttpError };
+module.exports = { service, store, health, listen, internal, internalHeaders, matchesSecret, positiveInteger, isEmail, nextId, request, HttpError, spaceDeployment, spaceOrigin };

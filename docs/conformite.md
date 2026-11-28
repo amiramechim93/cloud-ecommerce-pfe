@@ -13,7 +13,7 @@ Référence documentaire « Mini projet cloud », cinq pages. Les choix spécifi
 | P. 5, schéma image ou PDF et documentation | Obligatoire | Diagramme PNG et source Draw.io | `docs/architecture.png`, `docs/architecture.drawio`, `docs/technique.md` | Livré | Vérification du schéma par rapport aux routes et au réseau Compose |
 | P. 5, base Cloud | Bonus A | JSON conservé conformément à la partie 4 | `docs/recommandation.md` | Hors périmètre du prototype | Sans objet |
 | P. 5, orchestration Compose | Bonus B | Trois images et volumes indépendants | `docker-compose.yml` | Validé en local | Services sains et test du parcours complet |
-| P. 5, CI/CD | Bonus C | GitHub Actions, tests, images et publication conditionnelle | `.github/workflows/` | Configuré, exécution GitHub en attente | YAML vérifié, tests et builds exécutés localement |
+| P. 5, CI/CD | Bonus C | GitHub Actions, tests, images et publication conditionnelle | `.github/workflows/` | Validation GitHub réussie, déploiement Cloud en attente | [Exécution de validation réussie](https://github.com/amiramechim93/cloud-ecommerce-pfe/actions/runs/46151655912) |
 
 ## Audit et plan
 

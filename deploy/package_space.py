@@ -1,10 +1,12 @@
 """Préparer une archive de déploiement par service, sans état local."""
 from pathlib import Path
 import argparse
+import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = {"catalogue": "products", "commandes": "orders", "notifications": "notifications"}
+SPACE_PORT = 7860
 
 
 def package(service, target):
@@ -16,27 +18,32 @@ def package(service, target):
         source = ROOT / relative
         output = target / (destination or relative)
         output.parent.mkdir(parents=True, exist_ok=True)
-        if source.is_dir():
-            shutil.copytree(source, output, ignore=shutil.ignore_patterns("*.test.js"))
-        else:
-            shutil.copy2(source, output)
+        if source.is_symlink() or not source.is_file():
+            raise ValueError(f"Fichier de déploiement invalide : {relative}")
+        shutil.copy2(source, output)
 
     copy(f"{service}/Dockerfile", "Dockerfile")
     copy(".dockerignore")
-    copy("shared")
+    copy("shared/service.js")
     copy(f"seed/{SERVICES[service]}.json")
-    for source in sorted((ROOT / service).glob("*.js")):
-        copy(source.relative_to(ROOT))
-    for filename in ("package.json", "package-lock.json"):
+    for filename in ("package.json", "package-lock.json", "app.js"):
         copy(f"{service}/{filename}")
     if service == "commandes":
-        for filename in ("package.json", "package-lock.json", "index.html", "vite.config.js", "src", "public"):
+        copy("commandes/order.js")
+        for filename in ("package.json", "package-lock.json", "index.html", "vite.config.js",
+                         "src/main.jsx", "src/shop.js", "src/style.css"):
             copy(f"frontend/{filename}")
+        for asset in ("hero", "savon", "huile", "creme"):
+            copy(f"frontend/public/images/{asset}.webp")
 
-    with (target / "Dockerfile").open("a", encoding="utf-8") as docker:
-        docker.write("\nENV PORT=7860\nEXPOSE 7860\n")
+    dockerfile = target / "Dockerfile"
+    contents, count = re.subn(r"^ARG APP_PORT=\d+$", f"ARG APP_PORT={SPACE_PORT}",
+                              dockerfile.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    if count != 1:
+        raise ValueError("Le Dockerfile doit déclarer APP_PORT une seule fois.")
+    dockerfile.write_text(contents.rstrip() + "\nENV SPACE_DEPLOYMENT=true\n", encoding="utf-8")
     (target / "README.md").write_text(
-        f"---\ntitle: Atelier Noria {service.capitalize()}\nsdk: docker\napp_port: 7860\n---\n"
+        f"---\ntitle: Atelier Noria {service.capitalize()}\nsdk: docker\napp_port: {SPACE_PORT}\n---\n"
         f"\nService {service} du prototype universitaire Atelier Noria.\n",
         encoding="utf-8",
     )

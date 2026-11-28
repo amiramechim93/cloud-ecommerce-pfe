@@ -2,7 +2,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const nodemailer = require("nodemailer");
 const express = require("express");
-const { service, store, health, listen, internal, positiveInteger, isEmail, nextId, HttpError } = require("../shared/service");
+const { service, store, health, listen, internal, positiveInteger, isEmail, nextId, HttpError, spaceDeployment } = require("../shared/service");
 
 const app = service("notifications", express);
 const data = store("notifications.json", path.join(__dirname, "notifications.json"), (state) => state);
@@ -49,7 +49,7 @@ async function deliver(notification) {
 
 app.get("/", (req, res) => res.json({ message: "Service Notifications - API", status: "Running" }));
 health(app, data);
-const historyAccess = process.env.PUBLIC_DEMO === "true" ? internal : (req, res, next) => next();
+const historyAccess = spaceDeployment || process.env.PUBLIC_DEMO === "true" ? internal : (req, res, next) => next();
 app.get("/notifications", historyAccess, (req, res) => res.json(data.read().map(({ email, ...entry }) => entry)));
 
 function addNotification(req, res) {

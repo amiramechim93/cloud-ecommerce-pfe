@@ -2,14 +2,14 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
-const { service, store, health, listen, internalHeaders, matchesSecret, nextId, request, HttpError } = require("../shared/service");
+const { service, store, health, listen, internalHeaders, matchesSecret, nextId, request, HttpError, spaceDeployment, spaceOrigin } = require("../shared/service");
 const { parseOrder, totalFor } = require("./order");
 
 const app = service("commandes", express);
-const catalogueUrl = process.env.CATALOGUE_URL || "http://localhost:3001";
-const notificationsUrl = process.env.NOTIFICATIONS_URL || "http://localhost:3003";
+const catalogueUrl = spaceDeployment ? spaceOrigin("CATALOGUE_URL") : process.env.CATALOGUE_URL || "http://localhost:3001";
+const notificationsUrl = spaceDeployment ? spaceOrigin("NOTIFICATIONS_URL", { optional: true }) : process.env.NOTIFICATIONS_URL || "http://localhost:3003";
 const data = store("orders.json", path.join(__dirname, "orders.json"), (state) => state);
-const publicMode = process.env.PUBLIC_DEMO === "true";
+const publicMode = spaceDeployment || process.env.PUBLIC_DEMO === "true";
 const checkoutCode = process.env.CHECKOUT_CODE;
 const activeOrders = new Map();
 const activeNotifications = new Set();
@@ -56,7 +56,7 @@ async function reserve(order) {
 }
 
 async function notify(order) {
-    if (!order.notificationPending || activeNotifications.has(order.id)) return;
+    if (!notificationsUrl || !order.notificationPending || activeNotifications.has(order.id)) return;
     activeNotifications.add(order.id);
     try {
         const products = order.items.map((item) => item.productName).join(", ");

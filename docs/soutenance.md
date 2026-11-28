@@ -30,4 +30,4 @@ Pour le parcours local, utiliser `jury@example.test` et ouvrir Mailpit. Pour le 
 | Deux URL de services HTTPS au minimum | À recueillir après démarrage des Spaces |
 | Captures du build et du navigateur | À recueillir après validation des URL |
 | Communication interservices et email sur Cloud | À vérifier depuis les services publics |
-| Exécution GitHub Actions | À recueillir après déclenchement du workflow distant |
+| Exécution GitHub Actions | [Validation GitHub réussie](https://github.com/amiramechim93/cloud-ecommerce-pfe/actions/runs/46151655912), publication Hugging Face en attente |
