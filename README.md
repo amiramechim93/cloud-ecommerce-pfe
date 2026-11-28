@@ -34,6 +34,8 @@ docker compose -p atelier-noria stop
 
 L’adresse de démonstration est fictive. Mailpit reçoit le message dans un serveur SMTP local. La boutique gère la consultation de produits, la recherche, les catégories, la pagination, le panier, la validation de commande et l’historique de ce navigateur. Les illustrations sont générées pour ce projet.
 
+Notifications accepte les événements par `POST /notify` avec le jeton interservices. La configuration Compose utilise Mailpit par défaut. Le [guide Notifications](docs/cloud.md#notifications-sur-render-et-envoi-réel) décrit le relais SMTP authentifié, l’option HTTPS pour Render Free et le câblage côté Commandes.
+
 ## Développement et tests
 
 Utiliser Node.js 22 (22.12 ou supérieur) ou 24 et npm. Le serveur Vite relaie `/api` vers Commandes sur le port hôte `ORDERS_PORT` du `.env` à la racine. Le port de repli est `3002` et la configuration de ce poste utilise `3102`. Pour lire les API Render depuis le frontend local, régler `VITE_API_PROXY` sur l’origine HTTPS de Commandes avant de lancer Vite. Voir [les configurations locale et Render](docs/cloud.md#frontend-react-indépendant-sur-render).

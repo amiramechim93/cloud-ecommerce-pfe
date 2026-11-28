@@ -41,8 +41,6 @@ services:
     depends_on:
       catalogue:
         condition: service_healthy
-      notifications:
-        condition: service_healthy
 
   notifications:
     <<: *defaults
@@ -54,8 +52,14 @@ services:
     environment:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
       SEED_FILE: /legacy/seed.json
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
     volumes:
       - notifications-data:/app/data
       - ${NOTIFICATIONS_SEED_FILE:-./seed/notifications.json}:/legacy/seed.json:ro

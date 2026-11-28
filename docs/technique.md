@@ -15,9 +15,9 @@ Le service Commandes sert le build React et relaie les lectures Catalogue sous `
 | Commandes | `GET /orders/:id` | Détail et statut, clé de commande exigée en mode public sauf accès interne |
 | Commandes | `POST /orders` | Crée, rejoue ou met en attente une commande |
 | Commandes | `GET /api/config` | Indique si le code de démonstration est requis |
-| Notifications | `POST /notify` | Inscrit l’événement avec jeton interne, lance l’envoi si une adresse existe |
-| Notifications | `GET /notifications` | Historique des notifications, sans adresses, réservé en mode public |
-| Notifications | `POST /notifications` | Alias historique, réservé en mode public |
+| Notifications | `POST /notify` | Jeton interne requis. `201` à l’enregistrement, `200` au rejeu et `409` si le même événement est rejoué avec un contenu différent |
+| Notifications | `GET /notifications` | Historique sans le champ destinataire, protégé sur Render, sur Spaces et en mode public |
+| Notifications | `POST /notifications` | Alias historique, soumis à la même protection que l’historique |
 
 `/api/orders` et `/api/orders/:id` reprennent le contrat des routes Commandes. La même origine est utilisée pour le frontend. Il n’est pas nécessaire d’ouvrir CORS en local ou sur le Space vitrine.
 
@@ -46,7 +46,7 @@ La clé d’exemple est illustrative. Générer une valeur aléatoire de 32 cara
 
 ### Envoyer une notification
 
-`POST /notify` reçoit `eventId` (UUID stable), `orderId`, `message` et `email` avec l’en-tête `X-Internal-Token`. La réponse confirme l’enregistrement. L’historique indique `pending`, `sent` ou `history-only`. L’alias historique `POST /notifications` accepte également le corps initial. Pour consulter les logs sans afficher les adresses, exécuter `docker compose -p atelier-noria logs --tail=40 catalogue commandes notifications`.
+`POST /notify` reçoit `eventId` (UUID stable entre les tentatives), `orderId`, `message` et `email` avec l’en-tête `X-Internal-Token`. La réponse confirme l’enregistrement durable dans le volume local. Le statut `pending` correspond à un envoi en attente, `sent` à un message accepté par le relais et `history-only` à une commande historique sans email. Les échecs d’envoi renseignent `failedAttempts` et `retryAt`. Les journaux indiquent l’identifiant et le nombre de tentatives sans contenir les adresses, le corps du message ni les identifiants du relais.
 
 ## Parcours et reprise
 
@@ -78,7 +78,7 @@ sequenceDiagram
     Client->>Web: GET /api/orders/:id
 ```
 
-Catalogue modifie stocks et réservations au cours de la même écriture, sans point d’attente intermédiaire. Le fichier temporaire est renommé dans le même volume. Une réservation confirmée mais dont la réponse a été perdue restitue les prix et quantités du premier passage. Commandes conserve l’intention avant l’appel, reprend les intentions en attente ainsi que les confirmations à transmettre toutes les 3,5 secondes. Notifications persiste l’événement avant envoi et reprend toutes les 5 secondes. L’API de messagerie Cloud est appelée avec un en-tête d’idempotence. SMTP ne garantit pas l’envoi unique si le processus s’arrête après acceptation du message et avant l’écriture du statut.
+Catalogue modifie stocks et réservations au cours de la même écriture, sans point d’attente intermédiaire. Le fichier temporaire est renommé dans le même volume. Une réservation confirmée mais dont la réponse a été perdue restitue les prix et quantités du premier passage. Commandes vérifie toutes les 3,5 secondes les confirmations qui restent à transmettre. Une panne de Notifications laisse la commande confirmée et le stock réservé. Notifications persiste l’événement avant l’envoi et vérifie sa file toutes les 5 secondes, avec un délai de reprise progressif plafonné à cinq minutes. L’API de messagerie HTTPS reçoit un en-tête d’idempotence. SMTP ne garantit pas l’envoi unique si le processus s’arrête après acceptation du message et avant l’écriture du statut.
 
 En production, passer à un stockage transactionnel avant de lancer plusieurs répliques. En l’état, prévoir un seul processus écrivain par fichier et une surveillance des tâches en attente. Le fichier JSON croît avec l’activité et les redémarrages du Cloud gratuit peuvent effacer l’état. L’application est une démonstration sans paiement, compte client, annulation, expédition ni administration. Le choix de ces fonctions dépend d’un périmètre de production ultérieur.
 

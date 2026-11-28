@@ -103,3 +103,24 @@ Dans **Redirects/Rewrites**, ajouter une règle **Rewrite**, source `/api/*`, de
 | Vérification de bout en bout | Statut de la commande et stock avant/après. Conserver le courriel Mailpit pour le test local et une preuve distincte si Notifications est déployé. |
 
 Les données de démonstration JSON des services Render Free sont éphémères. Documenter l’URL, la date et le stock observé lors de chaque capture. Masquer codes, clés de commande et jetons. Render est une option du sujet pour la partie 4. La partie 3 demande toujours un Space Docker Hugging Face. [Stockage Render Free](https://render.com/docs/free#local-files-lost-on-redeploy)
+
+## Notifications sur Render et envoi réel
+
+En local, Compose utilise Mailpit sur `mailpit:1025` et conserve les événements dans le volume `notifications-data`. La boîte est accessible sur `http://localhost:8025` avec les ports par défaut. Pour un relais SMTP réel, renseigner ces variables uniquement dans l’environnement de Notifications. Compose les lit dans `.env`, qui est ignoré par Git. [Configuration SMTP Nodemailer](https://nodemailer.com/smtp)
+
+| Variable | Valeur pour un relais réel |
+|---|---|
+| `SMTP_HOST` | Hôte SMTP fourni par le prestataire |
+| `SMTP_PORT` | `587` pour STARTTLS, ou `465` pour TLS direct selon le prestataire |
+| `SMTP_SECURE` | `false` pour STARTTLS, `true` pour TLS direct |
+| `SMTP_REQUIRE_TLS` | `true` en mode STARTTLS |
+| `SMTP_USER`, `SMTP_PASS` | Identifiants du relais SMTP, à définir ensemble |
+| `MAIL_FROM` | Adresse expéditrice autorisée par le prestataire |
+
+Render Free bloque les sorties SMTP sur les ports `25`, `465` et `587`. Pour ce profil, choisir l’envoi HTTPS déjà intégré. Renseigner `RESEND_API_KEY` dans les secrets de Notifications et `MAIL_FROM` avec l’expéditeur autorisé. Laisser les paramètres SMTP vides. `RESEND_API_KEY` sélectionne le transport HTTPS. [Limites Render Free](https://render.com/docs/free#other-limitations) · [API Resend](https://resend.com/docs/api-reference/emails/send-email)
+
+Une fois le déploiement autorisé, créer un Web Service Docker distinct pour Notifications. Les champs `Root Directory` et `Docker Command` restent vides. Utiliser `./notifications/Dockerfile` avec le contexte `.`, `PORT=10000`, `APP_PORT=10000` et le contrôle de santé `/health`. Le Dockerfile utilise le JSON d’amorçage de `seed/` et écrit dans `/app/data`. Render protège l’historique et les écritures Notifications par `X-Internal-Token` dès le démarrage du service.
+
+Dans le service Commandes, `NOTIFICATIONS_URL` doit contenir l’origine HTTPS attribuée à Notifications. Les deux services partagent la même valeur forte `INTERNAL_TOKEN`, déjà utilisée entre Commandes et Catalogue. Garder les identifiants SMTP ou Resend dans Notifications. Prévoir la mise à jour de Commandes pendant un créneau de démonstration, car un redéploiement sur Free efface son stockage local éphémère.
+
+Vérifier `/health`, puis utiliser une commande de démonstration avec une adresse de réception autorisée. Contrôler le statut `sent` dans l’historique protégé et l’arrivée du message dans la boîte. Le stockage éphémère de Render peut effacer les événements en attente et l’historique lors d’un redémarrage. L’état local avec Docker Compose reste persistant via les volumes nommés.

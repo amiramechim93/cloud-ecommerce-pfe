@@ -7,7 +7,9 @@ const { parseOrder, totalFor } = require("./order");
 
 const app = service("commandes", express);
 const catalogueUrl = spaceDeployment ? spaceOrigin("CATALOGUE_URL") : process.env.CATALOGUE_URL || "http://localhost:3001";
-const notificationsUrl = spaceDeployment ? spaceOrigin("NOTIFICATIONS_URL", { optional: true }) : process.env.NOTIFICATIONS_URL || "http://localhost:3003";
+const notificationsUrl = spaceDeployment || process.env.RENDER === "true"
+    ? spaceOrigin("NOTIFICATIONS_URL", { optional: true })
+    : process.env.NOTIFICATIONS_URL?.replace(/\/+$/, "") || "http://localhost:3003";
 const data = store("orders.json", path.join(__dirname, "orders.json"), (state) => state);
 const publicMode = spaceDeployment || process.env.PUBLIC_DEMO === "true";
 const checkoutCode = process.env.CHECKOUT_CODE;

@@ -28,6 +28,8 @@ def package(service, target):
     copy(f"seed/{SERVICES[service]}.json")
     for filename in ("package.json", "package-lock.json", "app.js"):
         copy(f"{service}/{filename}")
+    if service == "notifications":
+        copy("notifications/mailer.js")
     if service == "commandes":
         copy("commandes/order.js")
         for filename in ("package.json", "package-lock.json", "index.html", "vite.config.js",

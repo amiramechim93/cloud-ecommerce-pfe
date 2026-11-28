@@ -1,47 +1,40 @@
 const path = require("node:path");
 const crypto = require("node:crypto");
-const nodemailer = require("nodemailer");
 const express = require("express");
 const { service, store, health, listen, internal, positiveInteger, isEmail, nextId, HttpError, spaceDeployment } = require("../shared/service");
+const { createMailer } = require("./mailer");
 
 const app = service("notifications", express);
 const data = store("notifications.json", path.join(__dirname, "notifications.json"), (state) => state);
 const active = new Set();
-const smtp = process.env.SMTP_HOST && nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 1025),
-    secure: process.env.SMTP_SECURE === "true",
-    connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 5000
-});
-const apiKey = process.env.RESEND_API_KEY;
-const sender = process.env.MAIL_FROM || "Commandes <commandes@atelier.example>";
+const mailer = createMailer(process.env);
+const retryInterval = 5000;
+
+function updateDelivery(id, changes) {
+    const saved = data.read();
+    const entry = saved.find((item) => item.id === id);
+    Object.assign(entry, changes);
+    data.write(saved);
+}
 
 async function deliver(notification) {
-    if (notification.delivery !== "pending" || active.has(notification.id)) return;
+    if (!mailer || notification.delivery !== "pending" || active.has(notification.id) ||
+        Date.parse(notification.retryAt) > Date.now()) return;
     active.add(notification.id);
     const { id, eventId, email, orderId, message } = notification;
     try {
-        const subject = "Confirmation de commande #" + orderId;
-        if (apiKey) {
-            const result = await fetch("https://api.resend.com/emails", {
-                method: "POST", signal: AbortSignal.timeout(5500), redirect: "error",
-                headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", "Idempotency-Key": eventId },
-                body: JSON.stringify({ from: sender, to: [email], subject, text: message })
-            });
-            await result.arrayBuffer();
-            if (!result.ok) throw new Error("Échec HTTP " + result.status);
-        } else if (smtp) {
-            await smtp.sendMail({ from: sender, to: email, subject, text: message, messageId: "<" + eventId + "@atelier.example>" });
-        } else {
+        try {
+            await mailer({ email, eventId, subject: "Confirmation de commande #" + orderId, message });
+        } catch {
+            const failedAttempts = (notification.failedAttempts || 0) + 1;
+            const delay = Math.min(300000, retryInterval * 2 ** (failedAttempts - 1));
+            updateDelivery(id, { failedAttempts, retryAt: new Date(Date.now() + delay).toISOString() });
+            console.warn("Email à reprendre", id, "tentative", failedAttempts);
             return;
         }
-        const saved = data.read();
-        const entry = saved.find((item) => item.id === id);
-        entry.delivery = "sent";
-        entry.sentAt = new Date().toISOString();
-        data.write(saved);
+        updateDelivery(id, { delivery: "sent", sentAt: new Date().toISOString(), retryAt: undefined });
     } catch {
-        console.warn("Reprise email", id);
+        console.error("Impossible d’enregistrer le statut de livraison", id);
     } finally {
         active.delete(id);
     }
@@ -49,13 +42,14 @@ async function deliver(notification) {
 
 app.get("/", (req, res) => res.json({ message: "Service Notifications - API", status: "Running" }));
 health(app, data);
-const historyAccess = spaceDeployment || process.env.PUBLIC_DEMO === "true" ? internal : (req, res, next) => next();
+const historyAccess = spaceDeployment || process.env.RENDER === "true" || process.env.PUBLIC_DEMO === "true" ? internal : (req, res, next) => next();
 app.get("/notifications", historyAccess, (req, res) => res.json(data.read().map(({ email, ...entry }) => entry)));
 
 function addNotification(req, res) {
     const { eventId = crypto.randomUUID(), orderId, message, email } = req.body || {};
     if (!positiveInteger(orderId) || typeof message !== "string" || !message.trim() || message.length > 800 ||
-        typeof eventId !== "string" || !/^[a-f0-9-]{36}$/i.test(eventId) || (email != null && !isEmail(email))) {
+        typeof eventId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(eventId) ||
+        (email != null && !isEmail(email))) {
         throw new HttpError(400, "Notification invalide");
     }
     const notifications = data.read();
@@ -85,4 +79,4 @@ setInterval(() => {
     } catch (error) {
         console.error("Reprise emails", error.code || error.name);
     }
-}, 5000).unref();
+}, retryInterval).unref();
