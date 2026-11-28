@@ -45,8 +45,8 @@ services:
   notifications:
     <<: *defaults
     build:
-      context: .
-      dockerfile: notifications/Dockerfile
+      context: ./notifications
+      dockerfile: Dockerfile
     ports:
       - "127.0.0.1:${NOTIFICATIONS_PORT:-3003}:3003"
     environment:

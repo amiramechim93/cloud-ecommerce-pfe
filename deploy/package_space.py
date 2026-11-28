@@ -23,13 +23,16 @@ def package(service, target):
         shutil.copy2(source, output)
 
     copy(f"{service}/Dockerfile", "Dockerfile")
-    copy(".dockerignore")
-    copy("shared/service.js")
-    copy(f"seed/{SERVICES[service]}.json")
-    for filename in ("package.json", "package-lock.json", "app.js"):
-        copy(f"{service}/{filename}")
     if service == "notifications":
-        copy("notifications/mailer.js")
+        for filename in (".dockerignore", "package.json", "package-lock.json", "app.js",
+                         "mailer.js", "runtime.js", "seed/notifications.json"):
+            copy(f"notifications/{filename}", filename)
+    else:
+        copy(".dockerignore")
+        copy("shared/service.js")
+        copy(f"seed/{SERVICES[service]}.json")
+        for filename in ("package.json", "package-lock.json", "app.js"):
+            copy(f"{service}/{filename}")
     if service == "commandes":
         copy("commandes/order.js")
         for filename in ("package.json", "package-lock.json", "index.html", "vite.config.js",

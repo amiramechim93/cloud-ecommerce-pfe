@@ -1,11 +1,9 @@
-const path = require("node:path");
 const crypto = require("node:crypto");
-const express = require("express");
-const { service, store, health, listen, internal, positiveInteger, isEmail, nextId, HttpError, spaceDeployment } = require("../shared/service");
+const { createApp, store, listen, internal, isEmail, HttpError } = require("./runtime");
 const { createMailer } = require("./mailer");
 
-const app = service("notifications", express);
-const data = store("notifications.json", path.join(__dirname, "notifications.json"), (state) => state);
+const app = createApp();
+const data = store();
 const active = new Set();
 const mailer = createMailer(process.env);
 const retryInterval = 5000;
@@ -42,13 +40,21 @@ async function deliver(notification) {
 }
 
 app.get("/", (req, res) => res.json({ message: "Service Notifications - API", status: "Running" }));
-health(app, data);
+app.get("/health", (req, res) => {
+    try {
+        data.read();
+        res.json({ status: "ok" });
+    } catch {
+        res.status(503).json({ status: "unavailable" });
+    }
+});
+const spaceDeployment = process.env.SPACE_DEPLOYMENT === "true" || Boolean(process.env.HF_SPACE_ID);
 const historyAccess = spaceDeployment || process.env.RENDER === "true" || process.env.PUBLIC_DEMO === "true" ? internal : (req, res, next) => next();
 app.get("/notifications", historyAccess, (req, res) => res.json(data.read().map(({ email, ...entry }) => entry)));
 
 function addNotification(req, res) {
     const { eventId = crypto.randomUUID(), orderId, message, email } = req.body || {};
-    if (!positiveInteger(orderId) || typeof message !== "string" || !message.trim() || message.length > 800 ||
+    if (!Number.isSafeInteger(orderId) || orderId <= 0 || typeof message !== "string" || !message.trim() || message.length > 800 ||
         typeof eventId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(eventId) ||
         (email != null && !isEmail(email))) {
         throw new HttpError(400, "Notification invalide");
@@ -59,7 +65,8 @@ function addNotification(req, res) {
         throw new HttpError(409, "Événement de notification incompatible");
     }
     const notification = previous || {
-        id: nextId(notifications), eventId, orderId, message, email: email || null,
+        id: notifications.reduce((max, entry) => Math.max(max, entry.id), 0) + 1,
+        eventId, orderId, message, email: email || null,
         delivery: email ? "pending" : "history-only", createdAt: new Date().toISOString()
     };
     if (!previous) {
@@ -73,7 +80,7 @@ function addNotification(req, res) {
 
 app.post("/notify", internal, addNotification);
 app.post("/notifications", historyAccess, addNotification);
-listen(app, 3003);
+listen(app);
 setInterval(() => {
     try {
         for (const notification of data.read()) void deliver(notification);

@@ -135,8 +135,8 @@ Après autorisation du push et du déploiement, connecter le dépôt privé à R
 | Repository | `amiramechim93/cloud-ecommerce-pfe` |
 | Branch | `notifications-finalisation`, une fois la branche publiée |
 | Runtime / Instance Type | `Docker` / `Free` |
-| Root Directory | Laisser vide pour accéder à `notifications/`, `shared/` et `seed/` |
-| Dockerfile Path / Docker Build Context Directory | `./notifications/Dockerfile` / `.` |
+| Root Directory | `notifications` |
+| Dockerfile Path / Docker Build Context Directory | `./Dockerfile` / `.` |
 | Docker Command | Laisser vide |
 | Health Check Path | `/health` |
 | Auto-Deploy | `Off` pour appliquer les mises à jour sur décision explicite |
@@ -151,7 +151,7 @@ Après autorisation du push et du déploiement, connecter le dépôt privé à R
 | `INTERNAL_TOKEN` | Même jeton fort que celui déjà utilisé par Commandes et Catalogue. Réutiliser le groupe d’environnement commun s’il est déjà lié aux services. |
 | `RESEND_SEND_ENABLED` | `false` pendant le contrôle initial. `true` après accord pour le premier test public. |
 
-Le Dockerfile initialise le stockage JSON avec `seed/` et écrit dans `/app/data`. Laisser `SEED_FILE`, `DATA_DIR` et les variables SMTP sans surcharge. `/health` vérifie le stockage. Les routes `/notify` et `/notifications` exigent le jeton interne sur Render. [Docker sur Render](https://render.com/docs/docker) · [Variables Render](https://render.com/docs/configure-environment-variables)
+Le Dockerfile utilise `notifications/` comme contexte autonome. L’image amorce un stockage vide à partir de `notifications/seed/notifications.json` et écrit dans `/app/data`. Laisser `SEED_FILE`, `DATA_DIR` et les variables SMTP sans surcharge. `/health` vérifie le stockage. Les routes `/notify` et `/notifications` exigent le jeton interne sur Render. [Docker sur Render](https://render.com/docs/docker) · [Variables Render](https://render.com/docs/configure-environment-variables)
 
 Vérifier d’abord la nouvelle URL de Notifications et sa route `/health`. Après accord pour modifier Commandes, renseigner seulement `NOTIFICATIONS_URL` avec l’origine HTTPS réelle de Notifications, sans chemin, et vérifier que son `INTERNAL_TOKEN` correspond à celui de Notifications. Garder la clé Resend dans Notifications. Les versions de Commandes qui connaissent déjà `NOTIFICATIONS_URL` peuvent appliquer cette variable via **Save and deploy** avec leur image existante. Cette opération redéploie Commandes et peut effacer son JSON sur Render Free. Si l’historique public doit rester intact, différer ce branchement jusqu’à ce qu’une sauvegarde ou un stockage persistant soit disponible. [Application des variables](https://render.com/docs/configure-environment-variables) · [Stockage Render Free](https://render.com/docs/free#local-files-lost-on-redeploy)
 
