@@ -3,8 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 class HttpError extends Error {
-    constructor(status, message) {
-        super(message);
+    constructor(status, message, options) {
+        super(message, options);
         this.status = status;
     }
 }
@@ -122,11 +122,16 @@ function spaceOrigin(name, { optional = false } = {}) {
 async function request(url, options) {
     let response;
     let body;
+    const signal = AbortSignal.timeout(5500);
     try {
-        response = await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(5500) });
+        response = await fetch(url, { ...options, redirect: "error", signal });
         body = await response.json();
     } catch {
-        throw new HttpError(503, "Service momentanément indisponible");
+        const cause = {
+            kind: signal.aborted ? "timeout" : response ? "invalid-json" : "transport",
+            status: response?.status
+        };
+        throw new HttpError(503, "Service momentanément indisponible", { cause });
     }
     return { status: response.status, ok: response.ok, body };
 }

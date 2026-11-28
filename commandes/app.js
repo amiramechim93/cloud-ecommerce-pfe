@@ -44,7 +44,11 @@ async function reserve(order) {
     if (result.status === 404 || result.status === 409) {
         return update(order.id, { status: "Rejected", error: result.body.message, errorStatus: result.status });
     }
-    if (!result.ok) throw new HttpError(503, "Vérification du stock momentanément indisponible");
+    if (!result.ok) {
+        throw new HttpError(503, "Vérification du stock momentanément indisponible", {
+            cause: { kind: "http", status: result.status }
+        });
+    }
 
     const { items } = result.body;
     const legacy = items.length === 1 ? items[0] : {};
@@ -53,6 +57,17 @@ async function reserve(order) {
     });
     void notify(confirmed);
     return confirmed;
+}
+
+function logReservationFailure(id, error) {
+    const { kind, status } = error.cause || {};
+    const reason = {
+        http: "réponse Catalogue",
+        "invalid-json": "réponse Catalogue illisible",
+        timeout: "délai Catalogue dépassé (5,5 s)",
+        transport: "connexion Catalogue impossible ou redirection"
+    }[kind] || "erreur interne";
+    console.warn("Réservation à reprendre", id, reason, status ? "HTTP " + status : "");
 }
 
 async function notify(order) {
@@ -137,6 +152,7 @@ app.post(["/orders", "/api/orders"], async (req, res) => {
         order = await advance(order);
     } catch (error) {
         if (!(error instanceof HttpError) || error.status !== 503) throw error;
+        logReservationFailure(order.id, error);
         return res.status(202).json({ message: "Vérification du stock en cours", order: visible(order), orderKey: requestKey });
     }
     if (order.status === "Rejected") throw new HttpError(order.errorStatus, order.error);
@@ -154,7 +170,7 @@ listen(app, 3002);
 setInterval(() => {
     try {
         for (const order of data.read()) {
-            if (order.status === "Pending") void advance(order).catch(() => console.warn("Reprise réservation", order.id));
+            if (order.status === "Pending") void advance(order).catch((error) => logReservationFailure(order.id, error));
             if (order.status === "Confirmed" && order.notificationPending) void notify(order);
         }
     } catch (error) {
