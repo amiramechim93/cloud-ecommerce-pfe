@@ -30,7 +30,20 @@ async function eventually(check) {
     assert.fail("État attendu indisponible après 6,75 secondes");
 }
 
-test("API réelles, course de stock, reprise et persistance", { timeout: 45000 }, async (t) => {
+const postgres = Boolean(process.env.NORIA_TEST_PG_PORT);
+
+test("API réelles, course de stock, reprise et persistance " + (postgres ? "(PostgreSQL)" : "(JSON)"), { timeout: 45000 }, async (t) => {
+    let databaseUrl = "";
+    if (postgres) {
+        const { fixture, extendSchema } = require("./postgres-fixture.cjs");
+        const { pool, url } = await fixture(t, "noria_api");
+        await extendSchema(pool);
+        for (const { id, name, category, price, stock, description } of require("../seed/products.json")) {
+            await pool.query("INSERT INTO public.products (id, name, category, price, stock, description) VALUES ($1, $2, $3, $4, $5, $6)",
+                [id, name, category, price, stock, description]);
+        }
+        databaseUrl = url;
+    }
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), "noria-api-"));
     const children = new Set();
     t.after(async () => {
@@ -47,7 +60,8 @@ test("API réelles, course de stock, reprise et persistance", { timeout: 45000 }
             cwd: path.join(root, name),
             env: { ...process.env, PORT: "0", INTERNAL_TOKEN: token,
                 RENDER: "", PUBLIC_DEMO: "", CHECKOUT_CODE: "", SEED_FILE: path.join(root, "seed", filename),
-                DATA_DIR: path.join(temp, name), SMTP_HOST: "", RESEND_API_KEY: "", ...env },
+                DATA_DIR: path.join(temp, name), DATABASE_URL: name === "notifications" ? "" : databaseUrl,
+                MAIL_TRANSPORT: "auto", SMTP_HOST: "", RESEND_API_KEY: "", ...env },
             stdio: ["ignore", "pipe", "pipe"]
         });
         children.add(child);
@@ -145,4 +159,14 @@ test("API réelles, course de stock, reprise et persistance", { timeout: 45000 }
     const unauthorized = await call(restartedOrders.url, "/orders", "POST", { ...basket, email: "other@example.test" },
         { "x-checkout-code": "demo-code", "idempotency-key": key() });
     assert.equal(unauthorized.status, 400);
+
+    const reservationHeaders = { "x-internal-token": token };
+    const reservation = { reservationId: require("node:crypto").randomUUID(), items: [{ productId: 3, quantity: 2 }] };
+    const attempts = await Promise.all([1, 2].map(() =>
+        call(restartedCatalogue.url, "/internal/reservations", "POST", reservation, reservationHeaders)));
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 201]);
+    assert.deepEqual(attempts[0].body, attempts[1].body);
+    const incompatible = { ...reservation, items: [{ productId: 3, quantity: 3 }] };
+    assert.equal((await call(restartedCatalogue.url, "/internal/reservations", "POST", incompatible, reservationHeaders)).status, 409);
+    assert.equal((await call(restartedCatalogue.url, "/products/3")).body.stock, 17);
 });

@@ -16,6 +16,7 @@ services:
       - "127.0.0.1:${CATALOGUE_PORT:-3001}:3001"
     environment:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
+      DATABASE_URL: ${DATABASE_URL:-}
       SEED_FILE: /legacy/seed.json
     volumes:
       - catalogue-data:/app/data
@@ -31,6 +32,7 @@ services:
       - "127.0.0.1:${ORDERS_PORT:-3002}:3002"
     environment:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-demo-token}
+      DATABASE_URL: ${DATABASE_URL:-}
       CHECKOUT_CODE: ${CHECKOUT_CODE:-}
       CATALOGUE_URL: http://catalogue:3001
       NOTIFICATIONS_URL: http://notifications:3003

@@ -1,6 +1,6 @@
 # Atelier Noria · Cloud e-commerce
 
-Prototype universitaire de boutique artisanale tunisienne. React et Vite servent l’interface. Trois services Node.js et Express exposent des API REST, communiquent par HTTP et détiennent chacun leur fichier JSON. Docker Compose lance le prototype et Mailpit reçoit les courriels de démonstration.
+Prototype universitaire de boutique artisanale tunisienne. React et Vite servent l’interface. Trois services Node.js et Express exposent des API REST et communiquent par HTTP. Ils utilisent des fichiers JSON par défaut. Catalogue et Commandes peuvent aussi utiliser PostgreSQL. Docker Compose lance le prototype et Mailpit reçoit les courriels de démonstration.
 
 ## Démarrage local
 
@@ -71,3 +71,21 @@ Le scénario API couvre les entrées invalides, les accès protégés, le stock 
 - [Visuels du catalogue](docs/visuels.md)
 
 Les fichiers de départ dans `seed/` servent au clone public. Les anciens fichiers JSON restent sur ce poste. Le déploiement externe, la VM OCI et leurs preuves restent à réaliser sous le compte du groupe. Les volumes locaux permettent une démonstration persistante.
+
+## PostgreSQL pour Catalogue et Commandes
+
+Sans `DATABASE_URL`, les deux services utilisent leurs volumes JSON habituels. Docker Compose transmet la variable uniquement à Catalogue et Commandes. Pour utiliser PostgreSQL, renseigner la chaîne de connexion dans le `.env` local ignoré par Git. La connexion doit utiliser TLS avec validation du certificat pour Supabase et un rôle autorisé sur le schéma. Le service Notifications garde son volume JSON et son transport actuel.
+
+Le SQL [001-postgresql.sql](database/001-postgresql.sql) prépare les colonnes de suivi, la table des réservations et les index uniques métier. Il complète les tables existantes. Les identifiants numériques des produits, commandes et notifications ainsi que les prix et dates historiques sont conservés. Les lignes de commande n'ont pas d'identifiant dans les JSON et sont appariées par commande et produit.
+
+Les emails historiques manquants sont conservés comme `NULL` dans Commandes et dans l'archive des notifications. Le message d'origine est conservé. La valeur JSON `delivery` devient `notifications.status` à l'identique et l'absence d'état est représentée par `legacy-unknown`. Les statuts des lignes SQL existantes sont conservés. Les colonnes monétaires Supabase restent en `NUMERIC(10,2)`. Le dry-run signale un montant source arrondi lors de la conversion.
+
+Après avoir copié les volumes dans un dossier privé sous `.runtime`, placer `products.json`, `orders.json`, `notifications.json` et un `manifest.json` contenant les empreintes SHA-256 sous la clé `hashes` dans le même dossier. Pour vérifier d'abord la sauvegarde puis contrôler le schéma et les collisions sur une cible en lecture seule, exécuter depuis la racine du projet après installation des dépendances de Commandes.
+
+```sh
+node database/dry-run.js --snapshot .runtime/supabase-backups/DOSSIER --source-only
+node --env-file=.env database/dry-run.js --snapshot .runtime/supabase-backups/DOSSIER
+npm run test:postgres
+```
+
+La vérification de la cible demande le schéma compatible préparé dans le fichier SQL. Elle signale les colonnes et contraintes manquantes, les lignes différentes déjà présentes et les pertes de précision. Traiter les écarts signalés avant d'autoriser une écriture. Le scénario d'import automatisé utilise uniquement des données fictives dans un PostgreSQL Docker jetable et vérifie qu'un second passage ne crée aucun doublon. L'historique importé dans la table `notifications` est une archive, hors du parcours d'envoi du service.

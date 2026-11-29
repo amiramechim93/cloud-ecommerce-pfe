@@ -60,9 +60,9 @@ function store(filename, seed, normalize) {
 }
 
 function health(app, data) {
-    app.get("/health", (req, res) => {
+    app.get("/health", async (req, res) => {
         try {
-            data.read();
+            await data.check();
             res.json({ status: "ok" });
         } catch {
             res.status(503).json({ status: "unavailable" });

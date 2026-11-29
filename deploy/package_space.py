@@ -30,8 +30,9 @@ def package(service, target):
     else:
         copy(".dockerignore")
         copy("shared/service.js")
+        copy("shared/postgres.js")
         copy(f"seed/{SERVICES[service]}.json")
-        for filename in ("package.json", "package-lock.json", "app.js"):
+        for filename in ("package.json", "package-lock.json", "app.js", "storage.js"):
             copy(f"{service}/{filename}")
     if service == "commandes":
         copy("commandes/order.js")
