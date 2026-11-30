@@ -59,6 +59,7 @@ async function notify(order) {
             method: "POST", headers: internalHeaders(),
             body: JSON.stringify({
                 eventId: order.eventId, orderId: order.id, email: order.email,
+                customerName: order.customer ? order.customer.firstName + " " + order.customer.lastName : undefined,
                 message: "Commande " + order.id + " confirmée : " + products
             })
         });
@@ -72,7 +73,7 @@ async function notify(order) {
 }
 
 function visible(order) {
-    const { email, requestKey, requestedItems, eventId, notificationPending, errorStatus, ...fields } = order;
+    const { email, customer, requestKey, requestedItems, eventId, notificationPending, errorStatus, ...fields } = order;
     return fields;
 }
 
@@ -106,7 +107,7 @@ app.post(["/orders", "/api/orders"], async (req, res) => {
     if (checkoutCode && !matchesSecret(checkoutCode, req.get("x-checkout-code"))) {
         throw new HttpError(403, "Code de démonstration invalide");
     }
-    const { items, email } = parseOrder(req.body);
+    const { items, email, customer } = parseOrder(req.body);
     if (publicMode && email !== process.env.DEMO_RECIPIENT) {
         throw new HttpError(400, "Utilisez l’adresse de démonstration convenue");
     }
@@ -115,10 +116,11 @@ app.post(["/orders", "/api/orders"], async (req, res) => {
         throw new HttpError(400, "Clé de commande invalide");
     }
     const requestKey = suppliedKey || crypto.randomBytes(16).toString("hex");
-    let { order, existing } = await data.create({ requestedItems: items, email, requestKey,
+    let { order, existing } = await data.create({ requestedItems: items, email, customer, requestKey,
         eventId: crypto.randomUUID(), createdAt: new Date().toISOString() });
-    if (order && (order.email !== email || JSON.stringify(order.requestedItems) !== JSON.stringify(items))) {
-        throw new HttpError(409, "Cette clé correspond déjà à un autre panier");
+    if (order && (order.email !== email || JSON.stringify(order.requestedItems) !== JSON.stringify(items) ||
+        JSON.stringify(order.customer ?? null) !== JSON.stringify(customer ?? null))) {
+        throw new HttpError(409, "Cette clé correspond déjà à une autre demande de commande");
     }
     try {
         order = await advance(order);

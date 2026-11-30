@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft, ArrowRight, Check, CircleHelp, FlaskConical, Leaf, Minus, Package, Plus, Search, ShoppingBag, Sprout, Trash2 } from "lucide-react";
-import { api, categoryName, load, money, newKey, presentation, setQuantity, total } from "./shop.js";
+import { api, categoryName, checkoutContact, load, money, newKey, presentation, setQuantity, total } from "./shop.js";
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource/dm-sans/latin-400.css";
@@ -165,8 +165,7 @@ function Detail({ id, add, version, refresh }) {
 }
 
 function Cart({ cart, products, update, refresh, remember }) {
-  const [email, setEmail] = useState(() => load(DRAFT, {}).email || "");
-  const [code, setCode] = useState("");
+  const draftInMemory = useRef(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const config = useLoad("/config");
@@ -176,26 +175,42 @@ function Cart({ cart, products, update, refresh, remember }) {
     return { product, quantity, id: Number(id), price: product?.price };
   });
   const invalid = rows.some(({ product, quantity }) => !product || quantity > product.stock);
-  const payload = JSON.stringify({ items: rows.map(({ id, quantity }) => ({ productId: id, quantity })), email: email.trim() });
-  const draft = load(DRAFT, {});
-  const retrying = draft.payload === payload;
+  const hasDraft = Boolean(draftInMemory.current || load(DRAFT, {}).fingerprint);
 
   async function checkout(event) {
     event.preventDefault();
+    if (busy || !config.data) return;
+    const form = new FormData(event.currentTarget);
     setBusy(true);
     setError(null);
-    const key = retrying ? draft.key : newKey();
-    localStorage.setItem(DRAFT, JSON.stringify({ payload, key, email: email.trim() }));
     try {
+      const payload = JSON.stringify({
+        items: rows.map(({ id, quantity }) => ({ productId: id, quantity })),
+        ...checkoutContact(form)
+      });
+      const draft = load(DRAFT, {});
+      const salt = draft.salt || newKey();
+      const digest = await crypto.subtle?.digest("SHA-256", new TextEncoder().encode(salt + payload));
+      const fingerprint = digest && Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const retryKey = draftInMemory.current?.payload === payload ? draftInMemory.current.key :
+        (fingerprint && fingerprint === draft.fingerprint ? draft.key : null);
+      if (invalid && !retryKey) throw new Error("Ajuste les articles du panier au stock disponible.");
+      const key = retryKey || newKey();
+      draftInMemory.current = { payload, key };
+      if (fingerprint) localStorage.setItem(DRAFT, JSON.stringify({ fingerprint, salt, key }));
       const response = await api("/orders", { method: "POST", headers: {
-        "Content-Type": "application/json", "idempotency-key": key, "x-checkout-code": code
+        "Content-Type": "application/json", "idempotency-key": key, "x-checkout-code": form.get("checkoutCode") || ""
       }, body: payload });
+      draftInMemory.current = null;
       localStorage.removeItem(DRAFT);
       remember(response.order, response.orderKey);
       refresh();
       jump("/commandes");
     } catch (failure) {
-      if (failure.status && failure.status < 500) localStorage.removeItem(DRAFT);
+      if (failure.status && failure.status < 500) {
+        draftInMemory.current = null;
+        localStorage.removeItem(DRAFT);
+      }
       setError(failure.message);
       if (failure.status === 409 || failure.status === 404) refresh();
     } finally {
@@ -223,11 +238,20 @@ function Cart({ cart, products, update, refresh, remember }) {
           <h2>Récapitulatif</h2>
           <div className="sumline"><span>Sous-total</span><span>{invalid ? "—" : money(total(rows))}</span></div>
           <div className="sumline grand"><strong>Total</strong><strong>{invalid ? "—" : money(total(rows))}</strong></div>
-          <label>Adresse email<input required type="email" name="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-          {config.data?.checkoutCodeRequired && <label>Code de démonstration<input required type="password" value={code} onChange={(event) => setCode(event.target.value)} /></label>}
+          <fieldset className="checkout-contact">
+            <legend>Coordonnées de livraison</legend>
+            <div className="checkout-fields">
+              <label>Prénom<input required name="firstName" autoComplete="given-name" maxLength={80} /></label>
+              <label>Nom<input required name="lastName" autoComplete="family-name" maxLength={80} /></label>
+              <label className="checkout-wide">Adresse email<input required type="email" name="email" autoComplete="email" maxLength={254} /></label>
+              <label className="checkout-wide">Numéro de téléphone<input required type="tel" name="phone" autoComplete="tel" maxLength={32} /></label>
+              <label className="checkout-wide">Adresse de livraison<textarea required name="address" autoComplete="street-address" maxLength={500} rows={3} /></label>
+            </div>
+          </fieldset>
+          {config.data?.checkoutCodeRequired && <label>Code de démonstration<input required type="password" name="checkoutCode" /></label>}
           {config.error && <Notice text={config.error.message} action={() => window.location.reload()} />}
           {error && <Notice text={error} />}
-          <button className="button" disabled={busy || (invalid && !retrying) || !config.data}>{busy ? "Validation en cours…" : "Confirmer la commande"} <ArrowRight size={17} /></button>
+          <button className="button" disabled={busy || (invalid && !hasDraft) || !config.data}>{busy ? "Validation en cours…" : "Confirmer la commande"} <ArrowRight size={17} /></button>
         </form>
       </div>}
   </section>;

@@ -49,3 +49,24 @@ export async function api(path, options) {
 export function newKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) => value.toString(16).padStart(2, "0")).join("");
 }
+
+export function checkoutContact(form) {
+  const value = (name) => String(form.get(name) ?? "").trim();
+  const firstName = value("firstName");
+  const lastName = value("lastName");
+  const email = value("email");
+  const phone = value("phone");
+  const address = value("address").replace(/\r\n?/g, "\n");
+  const validName = (name) => name.length <= 80 && /^\p{L}[\p{L}\p{M} .’'\-]*$/u.test(name);
+  if (!validName(firstName) || !validName(lastName)) throw new Error("Vérifie le prénom et le nom.");
+  if (email.length > 254 || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) {
+    throw new Error("Vérifie l’adresse email.");
+  }
+  if (phone.length > 32 || !/^\+?[0-9 ().-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, ""))) {
+    throw new Error("Saisis un numéro de téléphone de 7 à 15 chiffres.");
+  }
+  if (!address || address.length > 500 || /[\x00-\x09\x0B-\x1F\x7F]/.test(address)) {
+    throw new Error("Vérifie l’adresse de livraison.");
+  }
+  return { email, customer: { firstName, lastName, phone, address } };
+}

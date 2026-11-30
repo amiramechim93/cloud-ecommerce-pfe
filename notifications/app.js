@@ -19,11 +19,12 @@ async function deliver(notification) {
     if (!mailer || notification.delivery !== "pending" || active.has(notification.id) ||
         Date.parse(notification.retryAt) > Date.now()) return;
     active.add(notification.id);
-    const { id, eventId, email, orderId, message } = notification;
+    const { id, eventId, email, orderId, message, customerName } = notification;
     try {
         let delivery;
         try {
-            delivery = await mailer({ email, eventId, subject: "Confirmation de commande #" + orderId, message });
+            const text = customerName ? "Bonjour " + customerName + ",\n\n" + message : message;
+            delivery = await mailer({ email, eventId, subject: "Confirmation de commande #" + orderId, message: text });
         } catch {
             const failedAttempts = (notification.failedAttempts || 0) + 1;
             const delay = Math.min(300000, retryInterval * 2 ** (failedAttempts - 1));
@@ -50,23 +51,31 @@ app.get("/health", (req, res) => {
 });
 const spaceDeployment = process.env.SPACE_DEPLOYMENT === "true" || Boolean(process.env.HF_SPACE_ID);
 const historyAccess = spaceDeployment || process.env.RENDER === "true" || process.env.PUBLIC_DEMO === "true" ? internal : (req, res, next) => next();
-app.get("/notifications", historyAccess, (req, res) => res.json(data.read().map(({ email, ...entry }) => entry)));
+function visible({ email, customerName, ...entry }) {
+    return entry;
+}
+
+app.get("/notifications", historyAccess, (req, res) => res.json(data.read().map(visible)));
 
 function addNotification(req, res) {
-    const { eventId = crypto.randomUUID(), orderId, message, email } = req.body || {};
+    const { eventId = crypto.randomUUID(), orderId, message, email, customerName } = req.body || {};
     if (!Number.isSafeInteger(orderId) || orderId <= 0 || typeof message !== "string" || !message.trim() || message.length > 800 ||
         typeof eventId !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(eventId) ||
-        (email != null && !isEmail(email))) {
+        (email != null && !isEmail(email)) ||
+        (customerName != null && (typeof customerName !== "string" || customerName.length > 161 ||
+            !/^\p{L}[\p{L}\p{M} .’'\-]*$/u.test(customerName)))) {
         throw new HttpError(400, "Notification invalide");
     }
     const notifications = data.read();
     const previous = notifications.find((entry) => entry.eventId === eventId);
-    if (previous && (previous.email !== (email || null) || previous.orderId !== orderId || previous.message !== message)) {
+    if (previous && (previous.email !== (email || null) || previous.orderId !== orderId ||
+        previous.message !== message || (previous.customerName ?? null) !== (customerName ?? null))) {
         throw new HttpError(409, "Événement de notification incompatible");
     }
     const notification = previous || {
         id: notifications.reduce((max, entry) => Math.max(max, entry.id), 0) + 1,
         eventId, orderId, message, email: email || null,
+        ...(customerName == null ? {} : { customerName }),
         delivery: email ? "pending" : "history-only", createdAt: new Date().toISOString()
     };
     if (!previous) {
@@ -74,8 +83,7 @@ function addNotification(req, res) {
         data.write(notifications);
     }
     void deliver(notification);
-    const { email: recipient, ...visible } = notification;
-    res.status(previous ? 200 : 201).json({ message: "Notification enregistrée", notification: visible });
+    res.status(previous ? 200 : 201).json({ message: "Notification enregistrée", notification: visible(notification) });
 }
 
 app.post("/notify", internal, addNotification);

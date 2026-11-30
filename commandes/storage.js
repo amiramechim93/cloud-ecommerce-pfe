@@ -35,7 +35,10 @@ function jsonOrders() {
 }
 
 const orderSelect = `
-    SELECT o.*, ARRAY(SELECT jsonb_build_object('productId', i.product_id::text,
+    SELECT o.id, o.status, o.total, o.created_at, o.email, o.request_key, o.event_id, o.requested_items,
+        o.notification_pending, o.error_message, o.error_status, o.legacy_single_line,
+        o.customer_first_name, o.customer_last_name, o.customer_phone, o.customer_address,
+        ARRAY(SELECT jsonb_build_object('productId', i.product_id::text,
         'productName', COALESCE(i.product_name, p.name), 'quantity', i.quantity,
         'unitPrice', i.unit_price::text)
         FROM public.order_items i JOIN public.products p ON p.id = i.product_id
@@ -51,6 +54,12 @@ function apiOrder(row) {
         requestKey: row.request_key,
         eventId: row.event_id, notificationPending: row.notification_pending, errorStatus: row.error_status
     };
+    if (row.customer_first_name != null) {
+        order.customer = {
+            firstName: row.customer_first_name, lastName: row.customer_last_name,
+            phone: row.customer_phone, address: row.customer_address
+        };
+    }
     if (order.status === "Confirmed") {
         const items = row.lines.map((line) => ({ ...line, productId: apiInteger(line.productId), unitPrice: Number(line.unitPrice) }));
         if (items.length === 1) Object.assign(order, items[0]);
@@ -79,10 +88,12 @@ function postgresOrders() {
         create(fields) {
             return transaction(pool, async (client) => {
                 const result = await client.query(`
-                    INSERT INTO public.orders(status, total, created_at, email, request_key, event_id, requested_items)
-                    VALUES ('Pending', 0, $1, $2, $3, $4, $5)
+                    INSERT INTO public.orders(status, total, created_at, email, request_key, event_id, requested_items,
+                        customer_first_name, customer_last_name, customer_phone, customer_address)
+                    VALUES ('Pending', 0, $1, $2, $3, $4, $5, $6, $7, $8, $9)
                     ON CONFLICT (request_key) DO NOTHING RETURNING id`,
-                [fields.createdAt, fields.email, fields.requestKey, fields.eventId, JSON.stringify(fields.requestedItems)]);
+                [fields.createdAt, fields.email, fields.requestKey, fields.eventId, JSON.stringify(fields.requestedItems),
+                    fields.customer?.firstName, fields.customer?.lastName, fields.customer?.phone, fields.customer?.address]);
                 const [order] = await selectOrders(client, " WHERE o.request_key = $1", [fields.requestKey]);
                 return { order, existing: result.rowCount === 0 };
             });
